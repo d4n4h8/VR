@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>تجربة المقابلة الوظيفية — WebXR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg:#14161c;
+    --panel:#1d212b;
+    --panel-2:#242938;
+    --gold:#cf9f4e;
+    --gold-dim:#8a723a;
+    --teal:#3f8f8a;
+    --ink:#ece7da;
+    --ink-dim:#a7a495;
+    --danger:#c1554b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+    background:var(--bg);
+    font-family:'Tajawal',sans-serif;
+    color:var(--ink);
+  }
+  #scene-canvas{position:fixed;inset:0;display:block;}
+
+  #ui-layer{
+    position:fixed;inset:0;pointer-events:none;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .screen{
+    pointer-events:auto;
+    width:min(560px,92vw);
+    max-height:88vh;
+    overflow:auto;
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid #33394a;
+    border-radius:var(--radius);
+    padding:34px 30px;
+    box-shadow:0 30px 70px rgba(0,0,0,.55);
+    text-align:center;
+    animation:rise .5s ease;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .eyebrow{
+    font-family:'Cairo',sans-serif;
+    letter-spacing:.12em;
+    font-size:12px;
+    color:var(--gold);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:'Cairo',sans-serif;
+    font-weight:800;
+    font-size:30px;
+    margin:0 0 12px;
+    color:var(--ink);
+  }
+  p.lead{
+    color:var(--ink-dim);
+    font-size:15px;
+    line-height:1.9;
+    margin:0 0 26px;
+  }
+  .mode-row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;}
+  .mode-card{
+    flex:1;min-width:200px;
+    background:#181c25;
+    border:1px solid #33394a;
+    border-radius:12px;
+    padding:20px 16px;
+    cursor:pointer;
+    transition:.2s border-color, .2s transform;
+    text-align:center;
+  }
+  .mode-card:hover{border-color:var(--gold);transform:translateY(-3px);}
+  .mode-card .icon{font-size:30px;margin-bottom:8px;display:block;}
+  .mode-card h3{font-family:'Cairo';font-size:16px;margin:4px 0 6px;color:var(--ink);}
+  .mode-card span{font-size:12.5px;color:var(--ink-dim);line-height:1.7;}
+
+  button.primary{
+    font-family:'Cairo',sans-serif;
+    background:var(--gold);
+    color:#20220f;
+    border:none;
+    border-radius:9px;
+    padding:11px 22px;
+    font-weight:700;
+    font-size:14.5px;
+    cursor:pointer;
+    transition:.2s filter;
+  }
+  button.primary:hover{filter:brightness(1.08);}
+  button.ghost{
+    font-family:'Tajawal';
+    background:transparent;
+    color:var(--ink-dim);
+    border:1px solid #3a4155;
+    border-radius:9px;
+    padding:10px 18px;
+    cursor:pointer;
+    font-size:13.5px;
+  }
+  button.ghost:hover{color:var(--ink);border-color:var(--gold-dim);}
+
+  /* dialogue panel (web mode) */
+  #dialogue-panel{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    width:min(680px,94vw);
+    pointer-events:auto;
+    background:linear-gradient(180deg,#1d212bee,#171a22ee);
+    backdrop-filter:blur(6px);
+    border:1px solid #33394a;
+    border-radius:var(--radius);
+    padding:20px 22px;
+    display:none;
+  }
+  #dialogue-panel.show{display:block;animation:rise .35s ease;}
+  .badge-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .badge{
+    width:34px;height:34px;border-radius:50%;
+    background:var(--gold);color:#20220f;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Cairo';font-weight:800;font-size:14px;flex:none;
+  }
+  .interviewer-name{font-family:'Cairo';font-weight:700;font-size:13.5px;color:var(--gold);}
+  .interviewer-role{font-size:11px;color:var(--ink-dim);margin-top:1px;}
+  .step-count{font-size:11.5px;color:var(--ink-dim);margin-right:auto;}
+  .question-text{font-size:16px;line-height:1.85;margin:0 0 16px;color:var(--ink);}
+  .choices{display:flex;flex-direction:column;gap:9px;}
+  .choice-btn{
+    text-align:right;
+    font-family:'Tajawal';
+    background:#242938;
+    border:1px solid #333a4d;
+    color:var(--ink);
+    padding:12px 14px;
+    border-radius:9px;
+    font-size:14.5px;
+    line-height:1.6;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .choice-btn:hover{border-color:var(--gold);background:#2a3040;}
+  .feedback-box{
+    display:none;
+    margin-top:14px;
+    padding:13px 15px;
+    border-radius:9px;
+    font-size:14px;
+    line-height:1.8;
+  }
+  .feedback-box.good{background:#22362f;border:1px solid #3f8f6b;color:#c8e9d5;}
+  .feedback-box.mid{background:#3a331f;border:1px solid var(--gold-dim);color:#f0dfb2;}
+  .feedback-box.weak{background:#3a2320;border:1px solid var(--danger);color:#f1c9c5;}
+  .feedback-box.show{display:block;}
+  .next-row{margin-top:14px;text-align:left;display:none;}
+  .next-row.show{display:block;}
+
+  /* progress */
+  #progress-wrap{
+    position:fixed;top:22px;left:50%;transform:translateX(-50%);
+    display:none;gap:8px;pointer-events:none;
+  }
+  #progress-wrap.show{display:flex;}
+  .dot{width:8px;height:8px;border-radius:50%;background:#3a4155;transition:.2s;}
+  .dot.active{background:var(--gold);width:22px;border-radius:5px;}
+  .dot.done{background:var(--teal);}
+
+  #exit-web{
+    position:fixed;top:20px;right:20px;pointer-events:auto;display:none;
+  }
+  #exit-web.show{display:block;}
+
+  /* VR gaze reticle + overlay hint */
+  #vr-hint{
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+    pointer-events:none;font-size:13px;color:var(--ink-dim);
+    background:#181c25cc;padding:8px 16px;border-radius:20px;display:none;
+  }
+  #vr-hint.show{display:block;}
+  #vr-unsupported{display:none;}
+  #vr-unsupported.show{display:block;}
+
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:#3a4155;border-radius:3px;}
+</style>
+</head>
+<body>
+
+<canvas id="scene-canvas"></canvas>
+
+<div id="ui-layer">
+
+  <!-- START SCREEN -->
+  <div class="screen" id="start-screen">
+    <div class="eyebrow">تدريب على المقابلات الوظيفية · WebXR</div>
+    <h1>غرفة المقابلة</h1>
+    <p class="lead">
+      اجلس أمام لجنة تقييم افتراضية، أجب عن أربعة أسئلة شائعة في المقابلات الوظيفية،
+      واحصل على تقييم فوري لأسلوب إجاباتك. اختر طريقة الخوض في التجربة:
+    </p>
+    <div class="mode-row">
+      <div class="mode-card" id="pick-web">
+        <span class="icon">🖥️</span>
+        <h3>تجربة تفاعلية (ويب)</h3>
+        <span>تعمل مباشرة في المتصفح بدون نظارة — اختر إجاباتك بالنقر</span>
+      </div>
+      <div class="mode-card" id="pick-vr">
+        <span class="icon">🥽</span>
+        <h3>تجربة الواقع الافتراضي</h3>
+        <span>ادخل الغرفة بنظارة VR واختر إجاباتك بالنظر إليها</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- VR UNSUPPORTED -->
+  <div class="screen" id="vr-unsupported">
+    <div class="eyebrow">تنبيه</div>
+    <h1>لا يوجد جهاز VR متاح</h1>
+    <p class="lead">
+      متصفحك أو جهازك الحالي لا يدعم الواقع الافتراضي (WebXR)، أو لا توجد نظارة متصلة.
+      يمكنك تجربة النسخة التفاعلية على الويب بدلاً من ذلك.
+    </p>
+    <button class="primary" id="fallback-web">جرّب النسخة التفاعلية</button>
+    <button class="ghost" id="back-from-unsupported" style="margin-right:10px;">رجوع</button>
+  </div>
+
+  <!-- END SCREEN -->
+  <div class="screen" id="end-screen" style="display:none;">
+    <div class="eyebrow">النتيجة</div>
+    <h1 id="end-title">انتهت المقابلة</h1>
+    <p class="lead" id="end-text"></p>
+    <button class="primary" id="restart-btn">إعادة المحاولة</button>
+  </div>
+
+</div>
+
+<!-- progress dots -->
+<div id="progress-wrap"></div>
+
+<!-- exit button (web mode) -->
+<button class="ghost" id="exit-web">إنهاء التجربة</button>
+
+<!-- dialogue panel: web mode -->
+<div id="dialogue-panel">
+  <div class="badge-row">
+    <div class="badge">س.أ</div>
+    <div>
+      <div class="interviewer-name">الأستاذة سارة أحمد</div>
+      <div class="interviewer-role">مديرة الموارد البشرية</div>
+    </div>
+    <div class="step-count" id="step-count">١ / ٤</div>
+  </div>
+  <p class="question-text" id="question-text"></p>
+  <div class="choices" id="choices"></div>
+  <div class="feedback-box" id="feedback-box"></div>
+  <div class="next-row" id="next-row"><button class="primary" id="next-btn">التالي</button></div>
+</div>
+
+<div id="vr-hint">انظر إلى أحد الخيارات ثوانٍ قليلة لاختياره</div>
+
+<script>
+/* ============ DATA ============ */
+const STEPS = [
+  {
+    q: "أهلًا بك. حدّثنا بإيجاز عن نفسك ولماذا تقدّمت لهذه الوظيفة؟",
+    choices: [
+      { t:"عندي خبرة كويسة وبفتكر هعرف أتعلم بسرعة.", tier:"weak",
+        f:"الإجابة عامة جدًا ولا تربط خبرتك بمتطلبات الوظيفة تحديدًا. حاول ذكر إنجاز أو مهارة محددة." },
+      { t:"لدي خبرة في هذا المجال، وأعتقد أنني سأكون إضافة جيدة للفريق.", tier:"mid",
+        f:"إجابة مقبولة لكنها تفتقر للتفاصيل والأرقام. اذكر مثالًا واحدًا ملموسًا يدعم كلامك." },
+      { t:"عملت لثلاث سنوات في مجال قريب من هذا الدور، وقدت مشروعًا رفع كفاءة الفريق بنسبة ملموسة، وأبحث الآن عن دور يتيح لي تطوير هذه المهارات ضمن فريقكم تحديدًا.", tier:"good",
+        f:"ممتاز — ربطت خبرتك بإنجاز محدد وبرّرت اهتمامك بالشركة تحديدًا. هذا بالضبط ما تبحث عنه لجان التوظيف." }
+    ]
+  },
+  {
+    q: "ما هي أبرز نقطة قوة لديك، وما نقطة تحتاج للتطوير؟",
+    choices: [
+      { t:"مفيش نقاط ضعف عندي حقيقي، بحاول أكون مثالي في شغلي.", tier:"weak",
+        f:"الادّعاء بعدم وجود نقاط ضعف يوحي بقلة الوعي الذاتي، وهو ما تتجنبه لجان التوظيف." },
+      { t:"نقطة قوتي التنظيم، ونقطة ضعفي إني أحيانًا بضغط على نفسي في المواعيد.", tier:"mid",
+        f:"إجابة صادقة ومقبولة، لكن أضف كيف تتعامل مع نقطة الضعف عمليًا." },
+      { t:"نقطة قوتي القدرة على تنظيم الأولويات تحت الضغط، ونقطة أحتاج تطويرها هي التفويض — تعلّمت أن أوزّع المهام بدل تنفيذها بنفسي، وبدأت أطبّق ذلك في مشروعي الأخير.", tier:"good",
+        f:"رائع — أظهرت وعيًا ذاتيًا حقيقيًا وربطت الضعف بخطوة عملية لتحسينه." }
+    ]
+  },
+  {
+    q: "احكِ عن موقف واجهت فيه ضغط عمل كبير، وكيف تصرّفت؟",
+    choices: [
+      { t:"بصراحة مش فاكر موقف معيّن، بس أنا بتعامل مع الضغط كويس عمومًا.", tier:"weak",
+        f:"عدم وجود مثال محدد يضعف الإجابة. حضّر دائمًا قصة واقعية بصيغة (الموقف - الإجراء - النتيجة)." },
+      { t:"واجهت موعدًا نهائيًا ضيّقًا، فعملت ساعات إضافية وسلّمت المهمة في الوقت المحدد.", tier:"mid",
+        f:"مثال واقعي لكنه سطحي. أضف تفاصيل عن القرارات التي اتخذتها وأثرها." },
+      { t:"في مشروع سابق تأخر مورّد رئيسي قبل التسليم بأسبوع، فأعدت توزيع المهام مع الفريق، وتواصلت يوميًا مع العميل لتحديثه، وسلّمنا المشروع في الموعد مع رضا العميل الكامل.", tier:"good",
+        f:"إجابة قوية — استخدمت بنية واضحة (موقف، إجراء، نتيجة) بأرقام ونتائج ملموسة." }
+    ]
+  },
+  {
+    q: "لماذا يجب أن نختارك أنت تحديدًا من بين المتقدمين؟",
+    choices: [
+      { t:"لأني محتاج الشغل ده بجد وهعمل اللي عليّ.", tier:"weak",
+        f:"هذه إجابة تركز على احتياجك أنت، وليس على القيمة التي تقدّمها للشركة." },
+      { t:"عندي خبرة مناسبة وأعتقد أنني أستطيع أداء المهام المطلوبة بكفاءة.", tier:"mid",
+        f:"مقبولة، لكنها لا تميّزك عن باقي المتقدمين. اربطها بشيء فريد تقدّمه." },
+      { t:"أجمع بين خبرة عملية في هذا المجال ومهارة حل المشكلات تحت الضغط، وأنا مهتم تحديدًا بتوجه شركتكم نحو التطوير المستمر — وهو ما أراه امتدادًا طبيعيًا لأسلوبي في العمل.", tier:"good",
+        f:"إجابة مقنعة — ميّزت نفسك وربطت قيمتك برؤية الشركة تحديدًا." }
+    ]
+  }
+];
+const TIER_SCORE = { weak:1, mid:2, good:3 };
+const TIER_LABEL = { weak:"ضعيفة", mid:"متوسطة", good:"قوية" };
+
+/* ============ STATE ============ */
+let mode = null; // 'web' | 'vr'
+let stepIndex = 0;
+let totalScore = 0;
+let answered = false;
+
+/* ============ THREE SETUP ============ */
+const canvas = document.getElementById('scene-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161c);
+scene.fog = new THREE.Fog(0x14161c, 6, 16);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.05, 100);
+camera.position.set(0, 1.6, 2.6);
+
+const cameraRig = new THREE.Group();
+cameraRig.add(camera);
+scene.add(cameraRig);
+
+/* lighting */
+scene.add(new THREE.AmbientLight(0x556080, 0.55));
+const key = new THREE.DirectionalLight(0xffe3b0, 0.9);
+key.position.set(2, 4, 2);
+scene.add(key);
+const rim = new THREE.PointLight(0xcf9f4e, 0.6, 10);
+rim.position.set(-2, 2.5, -1);
+scene.add(rim);
+
+/* room */
+function buildRoom(){
+  const floorMat = new THREE.MeshStandardMaterial({ color:0x1c2028, roughness:0.9 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10,10), floorMat);
+  floor.rotation.x = -Math.PI/2;
+  scene.add(floor);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color:0x20242e, roughness:1 });
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10,5), wallMat);
+  backWall.position.set(0,2.5,-3.5);
+  scene.add(backWall);
+
+  const sideWallMat = new THREE.MeshStandardMaterial({ color:0x1a1e26, roughness:1 });
+  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(7,5), sideWallMat);
+  leftWall.position.set(-4,2.5,0);
+  leftWall.rotation.y = Math.PI/2;
+  scene.add(leftWall);
+  const rightWall = leftWall.clone();
+  rightWall.position.set(4,2.5,0);
+  rightWall.rotation.y = -Math.PI/2;
+  scene.add(rightWall);
+
+  // warm window strip
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.2), new THREE.MeshBasicMaterial({color:0xcf9f4e, transparent:true, opacity:0.15}));
+  win.position.set(2.5,2.6,-3.48);
+  scene.add(win);
+}
+buildRoom();
+
+/* desk + chairs + full office dressing */
+function buildFurniture(){
+  const deskMat = new THREE.MeshStandardMaterial({ color:0x3a2c1d, roughness:0.6, metalness:0.1 });
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.2,0.08,0.8), deskMat);
+  desk.position.set(0,0.9,-1.2);
+  scene.add(desk);
+  const legGeo = new THREE.BoxGeometry(0.06,0.9,0.06);
+  [[-1,-1.5],[1,-1.5],[-1,-0.9],[1,-0.9]].forEach(([x,z])=>{
+    const leg = new THREE.Mesh(legGeo, deskMat);
+    leg.position.set(x,0.45,z);
+    scene.add(leg);
+  });
+
+  // desk items: laptop, folder, water glass, name plate
+  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.02,0.24), new THREE.MeshStandardMaterial({color:0x2a2e38,roughness:0.4,metalness:0.4}));
+  laptopBase.position.set(0.35,0.955,-1.35);
+  scene.add(laptopBase);
+  const laptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.22,0.015), new THREE.MeshStandardMaterial({color:0x111318,roughness:0.3,metalness:0.5,emissive:0x1a2a3a,emissiveIntensity:0.4}));
+  laptopScreen.position.set(0.35,1.06,-1.46);
+  laptopScreen.rotation.x = -0.25;
+  scene.add(laptopScreen);
+
+  const folder = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.02,0.28), new THREE.MeshStandardMaterial({color:0x8a723a,roughness:0.8}));
+  folder.position.set(-0.55,0.955,-1.3);
+  folder.rotation.y = 0.15;
+  scene.add(folder);
+
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.09,16), new THREE.MeshStandardMaterial({color:0xbfd7e0,transparent:true,opacity:0.55,roughness:0.1}));
+  glass.position.set(-0.85,0.985,-1.2);
+  scene.add(glass);
+
+  const nameplateTex = makeTextTexture('سارة أحمد', { size:52, bg:'#20242e', border:'#cf9f4e', h:150, color:'#ece7da' });
+  const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.32,0.09), new THREE.MeshBasicMaterial({map:nameplateTex, transparent:true}));
+  nameplate.position.set(0,0.965,-1.05);
+  nameplate.rotation.x = -Math.PI/2.5;
+  scene.add(nameplate);
+
+  // ===== employee character: سارة أحمد =====
+  const skin = new THREE.MeshStandardMaterial({ color:0xd9a978, roughness:0.7 });
+  const blazer = new THREE.MeshStandardMaterial({ color:0x2b3040, roughness:0.55 });
+  const shirt = new THREE.MeshStandardMaterial({ color:0xe8e3d6, roughness:0.6 });
+  const hairMat = new THREE.MeshStandardMaterial({ color:0x241a12, roughness:0.5 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color:0x8a2f3a, roughness:0.6 });
+
+  const interviewer = new THREE.Group();
+
+  // torso (seated)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.24,0.5,16), blazer);
+  torso.position.set(0,1.12,-1.9);
+  interviewer.add(torso);
+
+  // shirt collar / undershirt
+  const collar = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.12,16), shirt);
+  collar.position.set(0,1.38,-1.9);
+  interviewer.add(collar);
+
+  // hijab / scarf styled headscarf for a professional, modest look
+  const scarf = new THREE.Mesh(new THREE.SphereGeometry(0.175,20,20,0,Math.PI*2,0,Math.PI*0.62), scarfMat);
+  scarf.position.set(0,1.56,-1.9);
+  interviewer.add(scarf);
+  const scarfDrape = new THREE.Mesh(new THREE.ConeGeometry(0.17,0.32,16,1,true), scarfMat);
+  scarfDrape.position.set(0,1.34,-1.93);
+  scarfDrape.rotation.x = 0.12;
+  interviewer.add(scarfDrape);
+
+  // face
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135,20,20), skin);
+  head.position.set(0,1.53,-1.88);
+  interviewer.add(head);
+  const eyeGeo = new THREE.SphereGeometry(0.012,8,8);
+  const eyeMat = new THREE.MeshStandardMaterial({color:0x1a140f});
+  const eyeL = new THREE.Mesh(eyeGeo,eyeMat); eyeL.position.set(-0.045,1.545,-1.755);
+  const eyeR = new THREE.Mesh(eyeGeo,eyeMat); eyeR.position.set(0.045,1.545,-1.755);
+  interviewer.add(eyeL,eyeR);
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035,0.006,8,16,Math.PI), new THREE.MeshStandardMaterial({color:0x8a4a42}));
+  smile.position.set(0,1.5,-1.755);
+  smile.rotation.z = Math.PI;
+  interviewer.add(smile);
+
+  // arms resting on desk
+  const armGeo = new THREE.CylinderGeometry(0.045,0.045,0.42,10);
+  const armL = new THREE.Mesh(armGeo, blazer);
+  armL.position.set(-0.22,1.0,-1.65);
+  armL.rotation.z = 1.15;
+  armL.rotation.x = -0.3;
+  interviewer.add(armL);
+  const armR = armL.clone();
+  armR.position.set(0.22,1.0,-1.65);
+  armR.rotation.z = -1.15;
+  interviewer.add(armR);
+  const handGeo = new THREE.SphereGeometry(0.05,10,10);
+  const handL = new THREE.Mesh(handGeo, skin); handL.position.set(-0.42,0.955,-1.4);
+  const handR = new THREE.Mesh(handGeo, skin); handR.position.set(0.42,0.955,-1.4);
+  interviewer.add(handL,handR);
+
+  // chair back behind her
+  const chairMat = new THREE.MeshStandardMaterial({ color:0x151821, roughness:0.7 });
+  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.7,0.06), chairMat);
+  chairBack.position.set(0,1.25,-2.18);
+  interviewer.add(chairBack);
+
+  scene.add(interviewer);
+  window.__interviewer = interviewer;
+
+  // ===== room dressing =====
+  // rug under desk
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.3,32), new THREE.MeshStandardMaterial({color:0x2c2418,roughness:1}));
+  rug.rotation.x = -Math.PI/2;
+  rug.position.set(0,0.002,-1.1);
+  scene.add(rug);
+
+  // bookshelf on left wall
+  const shelfMat = new THREE.MeshStandardMaterial({ color:0x2e2416, roughness:0.7 });
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.35,1.6,1.4), shelfMat);
+  shelf.position.set(-3.75,0.8,-1.5);
+  scene.add(shelf);
+  const bookColors = [0xc1554b,0x3f8f8a,0xcf9f4e,0x556080,0x8a723a];
+  for(let row=0; row<3; row++){
+    let z = -2.1;
+    for(let i=0;i<5;i++){
+      const w = 0.05 + Math.random()*0.02;
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.22,w), new THREE.MeshStandardMaterial({color:bookColors[i%bookColors.length],roughness:0.8}));
+      book.position.set(-3.74, 0.35+row*0.42, z);
+      z += w+0.01;
+      scene.add(book);
+    }
+  }
+
+  // potted plant right side
+  const potMat = new THREE.MeshStandardMaterial({ color:0x4a3624, roughness:0.8 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.12,0.22,12), potMat);
+  pot.position.set(3.2,0.11,-2.3);
+  scene.add(pot);
+  const leafMat = new THREE.MeshStandardMaterial({ color:0x3f6b45, roughness:0.9 });
+  for(let i=0;i<6;i++){
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.5,6), leafMat);
+    leaf.position.set(3.2 + (Math.random()-0.5)*0.15, 0.55+Math.random()*0.1, -2.3 + (Math.random()-0.5)*0.15);
+    leaf.rotation.z = (Math.random()-0.5)*0.6;
+    scene.add(leaf);
+  }
+
+  // certificate frames on back wall
+  ['شهادة تقدير','أفضل موظفة ٢٠٢٥'].forEach((txt,i)=>{
+    const tex = makeTextTexture(txt, { size:34, bg:'#2a2016', border:'#cf9f4e', h:180 });
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.32), new THREE.MeshBasicMaterial({map:tex}));
+    frame.position.set(-1.4 + i*1.0, 2.9, -3.47);
+    scene.add(frame);
+  });
+
+  // wall clock
+  const clockTex = makeTextTexture('١٢:٠٠', { size:46, bg:'#e8e3d6', border:'#2b3040', h:200 });
+  const clock2 = new THREE.Mesh(new THREE.CircleGeometry(0.22,32), new THREE.MeshBasicMaterial({map:clockTex}));
+  clock2.position.set(3.3,3.1,-3.47);
+  scene.add(clock2);
+
+  // ceiling light fixture
+  const ceilingLight = new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.5), new THREE.MeshBasicMaterial({color:0xfff3d6}));
+  ceilingLight.rotation.x = Math.PI/2;
+  ceilingLight.position.set(0,4.85,-1.2);
+  scene.add(ceilingLight);
+  const ceilingGlow = new THREE.PointLight(0xfff0cf, 0.5, 6);
+  ceilingGlow.position.set(0,4.5,-1.2);
+  scene.add(ceilingGlow);
+}
+buildFurniture();
+
+/* ============ CANVAS TEXT TEXTURES (for VR panels) ============ */
+function makeTextTexture(text, opts={}){
+  const w = opts.w || 1024, h = opts.h || 320;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = opts.bg || '#20242e';
+  roundRect(ctx,0,0,w,h,28); ctx.fill();
+  ctx.strokeStyle = opts.border || '#cf9f4e';
+  ctx.lineWidth = 4;
+  roundRect(ctx,4,4,w-8,h-8,26); ctx.stroke();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = opts.color || '#ece7da';
+  ctx.font = (opts.weight||'500') + ' ' + (opts.size||44) + 'px Tajawal, sans-serif';
+  wrapText(ctx, text, w/2, h/2, w-90, (opts.size||44)*1.35);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function wrapText(ctx,text,cx,cy,maxWidth,lineHeight){
+  const words = text.split(' ');
+  let lines = []; let line = '';
+  for(let n=0;n<words.length;n++){
+    const test = line ? line+' '+words[n] : words[n];
+    if(ctx.measureText(test).width > maxWidth && line){ lines.push(line); line = words[n]; }
+    else line = test;
+  }
+  lines.push(line);
+  const startY = cy - (lines.length-1)*lineHeight/2;
+  lines.forEach((l,i)=> ctx.fillText(l, cx, startY + i*lineHeight));
+}
+
+/* VR panel group */
+const vrPanelGroup = new THREE.Group();
+vrPanelGroup.visible = false;
+scene.add(vrPanelGroup);
+let vrChoiceMeshes = [];
+let vrFeedbackMesh = null;
+let vrNextMesh = null;
+
+function clearVRPanels(){
+  vrPanelGroup.children.slice().forEach(c=>vrPanelGroup.remove(c));
+  vrChoiceMeshes = [];
+  vrFeedbackMesh = null;
+  vrNextMesh = null;
+}
+
+function buildVRStep(idx){
+  clearVRPanels();
+  const step = STEPS[idx];
+  // question panel
+  const qTex = makeTextTexture(step.q, { size:40, bg:'#1d212b', border:'#8a723a', h:280 });
+  const qMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.53), new THREE.MeshBasicMaterial({map:qTex, transparent:true}));
+  qMesh.position.set(0,1.9,-1.6);
+  vrPanelGroup.add(qMesh);
+
+  step.choices.forEach((c,i)=>{
+    const tex = makeTextTexture(c.t, { size:34, h:260 });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.26), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+    const x = (i-1)*1.12;
+    mesh.position.set(x, 1.35, -1.55);
+    mesh.userData = { choice:c, dwell:0, isChoice:true };
+    vrPanelGroup.add(mesh);
+    vrChoiceMeshes.push(mesh);
+  });
+  vrPanelGroup.visible = true;
+}
+
+function showVRFeedback(choice){
+  vrChoiceMeshes.forEach(m=>vrPanelGroup.remove(m));
+  vrChoiceMeshes = [];
+  const colors = { good:'#3f8f6b', mid:'#8a723a', weak:'#c1554b' };
+  const tex = makeTextTexture(choice.f, { size:34, border: colors[choice.tier], h:280 });
+  vrFeedbackMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.55), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+  vrFeedbackMesh.position.set(0,1.35,-1.55);
+  vrPanelGroup.add(vrFeedbackMesh);
+
+  const nextTex = makeTextTexture(stepIndex < STEPS.length-1 ? 'التالي ←' : 'عرض النتيجة', { size:36, bg:'#cf9f4e', color:'#20220f', h:140 });
+  vrNextMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.16), new THREE.MeshBasicMaterial({map:nextTex, transparent:true}));
+  vrNextMesh.position.set(0,0.95,-1.55);
+  vrNextMesh.userData = { isNext:true, dwell:0 };
+  vrPanelGroup.add(vrNextMesh);
+}
+
+/* reticle for gaze */
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.012,0.017,32),
+  new THREE.MeshBasicMaterial({ color:0xcf9f4e, transparent:true, opacity:0.9, side:THREE.DoubleSide })
+);
+reticle.position.set(0,0,-0.5);
+camera.add(reticle);
+
+const progressRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.02,0.026,32,1,0,0.001),
+  new THREE.MeshBasicMaterial({ color:0x3f8f8a, transparent:true, opacity:0.95, side:THREE.DoubleSide })
+);
+progressRing.position.set(0,0,-0.49);
+camera.add(progressRing);
+progressRing.visible = false;
+
+/* ============ UI ELEMENTS ============ */
+const startScreen = document.getElementById('start-screen');
+const vrUnsupported = document.getElementById('vr-unsupported');
+const endScreen = document.getElementById('end-screen');
+const dialoguePanel = document.getElementById('dialogue-panel');
+const questionText = document.getElementById('question-text');
+const choicesEl = document.getElementById('choices');
+const feedbackBox = document.getElementById('feedback-box');
+const nextRow = document.getElementById('next-row');
+const nextBtn = document.getElementById('next-btn');
+const stepCountEl = document.getElementById('step-count');
+const progressWrap = document.getElementById('progress-wrap');
+const exitWebBtn = document.getElementById('exit-web');
+const endTitle = document.getElementById('end-title');
+const endText = document.getElementById('end-text');
+
+const AR_NUM = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+function toArabicNum(n){ return String(n).split('').map(d=>AR_NUM[+d]||d).join(''); }
+
+function buildProgressDots(){
+  progressWrap.innerHTML = '';
+  STEPS.forEach((_,i)=>{
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = 'dot-'+i;
+    progressWrap.appendChild(d);
+  });
+}
+buildProgressDots();
+function updateProgressDots(){
+  STEPS.forEach((_,i)=>{
+    const d = document.getElementById('dot-'+i);
+    d.classList.remove('active','done');
+    if(i<stepIndex) d.classList.add('done');
+    else if(i===stepIndex) d.classList.add('active');
+  });
+}
+
+/* ============ FLOW: WEB MODE ============ */
+function startWeb(){
+  mode = 'web';
+  stepIndex = 0; totalScore = 0;
+  startScreen.style.display = 'none';
+  vrUnsupported.classList.remove('show');
+  endScreen.style.display = 'none';
+  dialoguePanel.classList.add('show');
+  progressWrap.classList.add('show');
+  exitWebBtn.classList.add('show');
+  renderWebStep();
+}
+function renderWebStep(){
+  answered = false;
+  updateProgressDots();
+  const step = STEPS[stepIndex];
+  stepCountEl.textContent = toArabicNum(stepIndex+1) + ' / ' + toArabicNum(STEPS.length);
+  questionText.textContent = step.q;
+  choicesEl.innerHTML = '';
+  feedbackBox.className = 'feedback-box';
+  nextRow.classList.remove('show');
+  step.choices.forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'choice-btn';
+    b.textContent = c.t;
+    b.onclick = ()=> selectChoiceWeb(c, b);
+    choicesEl.appendChild(b);
+  });
+}
+function selectChoiceWeb(choice, btnEl){
+  if(answered) return;
+  answered = true;
+  totalScore += TIER_SCORE[choice.tier];
+  [...choicesEl.children].forEach(b=>b.style.pointerEvents='none');
+  btnEl.style.borderColor = 'var(--gold)';
+  feedbackBox.textContent = choice.f;
+  feedbackBox.className = 'feedback-box show ' + choice.tier;
+  nextRow.classList.add('show');
+}
+nextBtn.onclick = ()=>{
+  if(stepIndex < STEPS.length-1){ stepIndex++; renderWebStep(); }
+  else finishExperience();
+};
+document.getElementById('exit-web').onclick = ()=> resetToStart();
+
+/* ============ FLOW: SHARED END LOGIC ============ */
+function finishExperience(){
+  updateProgressDots();
+  const max = STEPS.length*3;
+  let title, text;
+  if(totalScore >= max*0.8){ title='أداء ممتاز'; text='إجاباتك كانت محددة وواثقة ومبنية على أمثلة واقعية — هذا بالضبط ما تبحث عنه لجان التوظيف.'; }
+  else if(totalScore >= max*0.5){ title='أداء جيد، ويحتاج صقلًا'; text='إجاباتك مقبولة لكنها تحتاج مزيدًا من التفاصيل والأمثلة الملموسة. حاول استخدام صيغة (الموقف - الإجراء - النتيجة).'; }
+  else { title='ابدأ بالتحضير المسبق'; text='حاول تحضير أمثلة حقيقية من تجربتك قبل المقابلة، وتجنب الإجابات العامة أو التي تركز فقط على احتياجك أنت.'; }
+
+  if(mode === 'web'){
+    dialoguePanel.classList.remove('show');
+    progressWrap.classList.remove('show');
+    exitWebBtn.classList.remove('show');
+    endTitle.textContent = title;
+    endText.textContent = text + ' — نتيجتك: ' + toArabicNum(totalScore) + ' من ' + toArabicNum(max) + '.';
+    endScreen.style.display = 'block';
+  } else {
+    clearVRPanels();
+    const tex = makeTextTexture(title + '\n' + text + '\nنتيجتك: ' + toArabicNum(totalScore) + ' / ' + toArabicNum(max), { size:34, bg:'#1d212b', border:'#cf9f4e', h:400 });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.75), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+    mesh.position.set(0,1.6,-1.6);
+    vrPanelGroup.add(mesh);
+    const restartTex = makeTextTexture('إعادة المحاولة', { size:34, bg:'#cf9f4e', color:'#20220f', h:140 });
+    const restartMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.15), new THREE.MeshBasicMaterial({map:restartTex, transparent:true}));
+    restartMesh.position.set(0,1.05,-1.6);
+    restartMesh.userData = { isRestart:true, dwell:0 };
+    vrPanelGroup.add(restartMesh);
+    vrChoiceMeshes = [restartMesh];
+  }
+}
+function resetToStart(){
+  mode = null;
+  dialoguePanel.classList.remove('show');
+  progressWrap.classList.remove('show');
+  exitWebBtn.classList.remove('show');
+  endScreen.style.display = 'none';
+  vrUnsupported.classList.remove('show');
+  clearVRPanels();
+  vrPanelGroup.visible = false;
+  startScreen.style.display = 'block';
+}
+document.getElementById('restart-btn').onclick = resetToStart;
+document.getElementById('back-from-unsupported').onclick = resetToStart;
+document.getElementById('fallback-web').onclick = startWeb;
+
+/* ============ FLOW: VR MODE ============ */
+document.getElementById('pick-web').onclick = startWeb;
+document.getElementById('pick-vr').onclick = async ()=>{
+  if(!navigator.xr){ vrUnsupported.classList.add('show'); startScreen.style.display='none'; return; }
+  try{
+    const supported = await navigator.xr.isSessionSupported('immersive-vr');
+    if(!supported){ vrUnsupported.classList.add('show'); startScreen.style.display='none'; return; }
+    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures:['local-floor','bounded-floor'] });
+    startScreen.style.display = 'none';
+    mode = 'vr'; stepIndex = 0; totalScore = 0;
+    renderer.xr.setSession(session);
+    session.addEventListener('end', onVRSessionEnd);
+    document.getElementById('vr-hint').classList.add('show');
+    buildVRStep(0);
+  }catch(err){
+    vrUnsupported.classList.add('show');
+    startScreen.style.display='none';
+  }
+};
+function onVRSessionEnd(){
+  document.getElementById('vr-hint').classList.remove('show');
+  resetToStart();
+}
+
+/* gaze selection handling — called every frame while in VR */
+const raycaster = new THREE.Raycaster();
+const forward = new THREE.Vector3();
+const DWELL_TIME = 1.3; // seconds
+let hoveredMesh = null;
+
+function updateGaze(dt){
+  if(mode !== 'vr' || !vrPanelGroup.visible){ progressRing.visible=false; return; }
+  camera.getWorldDirection(forward);
+  const origin = new THREE.Vector3();
+  camera.getWorldPosition(origin);
+  raycaster.set(origin, forward);
+  const targets = vrChoiceMeshes.concat(vrNextMesh ? [vrNextMesh] : []);
+  const hits = raycaster.intersectObjects(targets);
+
+  if(hits.length){
+    const m = hits[0].object;
+    if(hoveredMesh !== m){ hoveredMesh = m; m.userData.dwell = 0; }
+    m.userData.dwell += dt;
+    progressRing.visible = true;
+    const frac = Math.min(m.userData.dwell / DWELL_TIME, 1);
+    progressRing.geometry.dispose();
+    progressRing.geometry = new THREE.RingGeometry(0.02,0.026,32,1,0, frac*Math.PI*2);
+    if(m.userData.dwell >= DWELL_TIME){
+      handleVRSelect(m);
+      hoveredMesh = null;
+    }
+  } else {
+    hoveredMesh = null;
+    progressRing.visible = false;
+  }
+}
+function handleVRSelect(mesh){
+  if(mesh.userData.isChoice){
+    const c = mesh.userData.choice;
+    totalScore += TIER_SCORE[c.tier];
+    showVRFeedback(c);
+  } else if(mesh.userData.isNext){
+    if(stepIndex < STEPS.length-1){ stepIndex++; buildVRStep(stepIndex); }
+    else finishExperience();
+  } else if(mesh.userData.isRestart){
+    const session = renderer.xr.getSession();
+    if(session) session.end(); else resetToStart();
+  }
+}
+
+/* ============ RENDER LOOP ============ */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt = clock.getDelta();
+  if(window.__interviewer){ window.__interviewer.rotation.y = Math.sin(clock.elapsedTime*0.4)*0.05; }
+  if(mode === 'web'){
+    cameraRig.rotation.y = Math.sin(clock.elapsedTime*0.15)*0.03;
+  }
+  updateGaze(dt);
+  renderer.render(scene, camera);
+});
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
